@@ -117,7 +117,12 @@ async function cargarYRellenar(prefs) {
   const resultados = document.getElementById('resultados-gasolina');
   try {
     if (prefs.municipio) resultados.innerHTML = esqueletoResultados();
-    estado.datos = await cargarGasolineras();
+    // Si tarda (descarga directa del Ministerio), avisamos para que no parezca colgada.
+    const lento = setTimeout(() => {
+      document.getElementById('estado-gasolina').textContent =
+        'Descargando los precios del Ministerio… puede tardar hasta un minuto la primera vez.';
+    }, 4000);
+    try { estado.datos = await cargarGasolineras(); } finally { clearTimeout(lento); }
     // Autocompletado de municipios
     document.getElementById('lista-municipios').innerHTML = estado.datos.municipios
       .map((m) => `<option value="${escapar(etiquetaMunicipio(m))}">`).join('');

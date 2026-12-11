@@ -10,24 +10,13 @@
 // Uso:  node scripts/descargar-datos.mjs
 // =====================================================================
 import { mkdir, writeFile } from 'node:fs/promises';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { leerRespuestaREE } from '../js/calculos.js';
 import { urlLuzREE, URLS_GASOLINERAS } from '../js/fuentes.js';
 import { compactarMinisterio } from '../js/calculos-gasolina.js';
 
-const ejecutar = promisify(execFile);
 const CARPETA = new URL('../data/', import.meta.url);
 const SITE_URL = process.env.SITE_URL ?? '';
 const CABECERAS = { 'User-Agent': 'Mozilla/5.0 (compatible; luzas-datos/1.0)', Accept: 'application/json' };
-
-async function conCurl(url, segundos) {
-  const { stdout } = await ejecutar('curl', [
-    '-sS', '--fail', '--compressed', '--connect-timeout', '60', '--retry', '3', '--retry-all-errors',
-    '--max-time', String(segundos + 120), '-H', `User-Agent: ${CABECERAS['User-Agent']}`, '-H', 'Accept: application/json', url,
-  ], { maxBuffer: 64 * 1024 * 1024 });
-  return stdout;
-}
 
 async function pedirJSON(url, segundos = 60) {
   let r;
@@ -36,13 +25,7 @@ async function pedirJSON(url, segundos = 60) {
   } catch (e) {
     // "fetch failed" no dice nada: mostramos la causa real (certificado, DNS, tiempo…).
     const causa = e.cause ? ` (${e.cause.code ?? ''} ${e.cause.message ?? ''})`.replace('( ', '(') : '';
-    // Algunos servidores tardan en aceptar la conexión más de los 10 s que espera
-    // fetch: lo intentamos con curl, que espera más y reintenta solo.
-    try {
-      return JSON.parse(await conCurl(url, segundos));
-    } catch (e2) {
-      throw new Error(`${url}: ${e.message}${causa} · curl: ${e2.message.split('\n')[0]}`);
-    }
+    throw new Error(`${url}: ${e.message}${causa}`);
   }
   if (!r.ok) throw new Error(`${url} respondió ${r.status}`);
   return r.json();

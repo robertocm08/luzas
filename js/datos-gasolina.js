@@ -3,7 +3,8 @@
 //   1. El archivo data/gasolineras.json que prepara la GitHub Action
 //      (1,5 MB, unos 400 KB comprimido). Sin conexión, el service worker
 //      entrega la última copia descargada.
-//   2. Si no existe, la descarga directamente del Ministerio (12 MB, lento).
+//   2. Si no existe, la descarga directamente del Ministerio (12 MB, lento)
+//      y guarda una copia reducida en el móvil durante unas horas.
 //
 // También guarda las preferencias del usuario (combustible, depósito y
 // municipio). La ubicación GPS NUNCA se guarda.
@@ -33,6 +34,27 @@ async function pedirAlMinisterio() {
   throw ultimo;
 }
 
+// ---- Copia en el móvil -------------------------------------------------------
+// Si toca pedir los 12 MB al Ministerio, guardamos el resultado reducido
+// (≈1,5 MB) en el móvil para no repetir la descarga en cada visita.
+const CACHE_COPIA = 'luzas-datos';
+const URL_COPIA = 'copia/gasolineras.json';
+const HORAS_VALIDEZ_COPIA = 3; // los precios cambian pocas veces al día
+
+async function leerCopia() {
+  try {
+    const r = await (await caches.open(CACHE_COPIA)).match(URL_COPIA);
+    return r ? await r.json() : null;
+  } catch { return null; }
+}
+async function guardarCopia(compacto) {
+  try {
+    await (await caches.open(CACHE_COPIA)).put(URL_COPIA,
+      new Response(JSON.stringify(compacto), { headers: { 'Content-Type': 'application/json' } }));
+  } catch { /* sin espacio o navegador sin caché: no pasa nada */ }
+}
+const esReciente = (c) => c && Date.now() - new Date(c.actualizado).getTime() < HORAS_VALIDEZ_COPIA * 3_600_000;
+
 async function descargar() {
   let compacto;
   let origen = 'archivo';
@@ -41,8 +63,22 @@ async function descargar() {
     if (!r.ok) throw new Error(r.status);
     compacto = await r.json();
   } catch {
-    origen = 'ministerio';
-    compacto = await pedirAlMinisterio();
+    const copia = await leerCopia();
+    if (esReciente(copia)) {
+      origen = 'copia';
+      compacto = copia;
+    } else {
+      try {
+        origen = 'ministerio';
+        compacto = await pedirAlMinisterio();
+        guardarCopia(compacto);
+      } catch (e) {
+        // Sin Ministerio: mejor una copia algo antigua que nada.
+        if (!copia) throw e;
+        origen = 'copia';
+        compacto = copia;
+      }
+    }
   }
   const estaciones = expandirEstaciones(compacto);
   return {
