@@ -11,7 +11,7 @@
 // =====================================================================
 import { mkdir, writeFile } from 'node:fs/promises';
 import { leerRespuestaREE } from '../js/calculos.js';
-import { urlLuzREE, URL_GASOLINERAS } from '../js/fuentes.js';
+import { urlLuzREE, URLS_GASOLINERAS } from '../js/fuentes.js';
 import { compactarMinisterio } from '../js/calculos-gasolina.js';
 
 const CARPETA = new URL('../data/', import.meta.url);
@@ -38,14 +38,23 @@ async function descargarLuz() {
 
 // ---- Gasolineras ------------------------------------------------------------
 async function descargarGasolineras() {
-  const compacto = compactarMinisterio(await pedirJSON(URL_GASOLINERAS, 120));
-  if (compacto.estaciones.length < 5000) throw new Error(`solo ${compacto.estaciones.length} gasolineras`);
-  return {
-    actualizado: new Date().toISOString(),
-    fuente: 'Ministerio para la Transición Ecológica (sedeaplicaciones.minetur.gob.es)',
-    unidad: '€/litro',
-    ...compacto,
-  };
+  // Prueba cada dirección del Ministerio hasta que una responda bien.
+  const fallos = [];
+  for (const url of URLS_GASOLINERAS) {
+    try {
+      const compacto = compactarMinisterio(await pedirJSON(url, 180));
+      if (compacto.estaciones.length < 5000) throw new Error(`${url}: solo ${compacto.estaciones.length} gasolineras`);
+      return {
+        actualizado: new Date().toISOString(),
+        fuente: `Ministerio para la Transición Ecológica (${new URL(url).hostname})`,
+        unidad: '€/litro',
+        ...compacto,
+      };
+    } catch (e) {
+      fallos.push(e.message);
+    }
+  }
+  throw new Error(fallos.join(' · '));
 }
 
 // ---- Utilidad: descarga con plan B ------------------------------------------
@@ -57,7 +66,16 @@ async function guardar(nombre, descargar) {
   } catch (error) {
     console.warn(`⚠ ${nombre}: fallo al descargar (${error.message}). Intento recuperar la copia publicada…`);
     if (!SITE_URL) throw error;
-    datos = await pedirJSON(new URL(`data/${nombre}`, SITE_URL).href);
+    // Se reintenta varias veces: si un fallo puntual impide recuperar la copia,
+    // se publicaría la web sin ella y se perdería para siempre.
+    const url = new URL(`data/${nombre}`, SITE_URL).href;
+    for (let intento = 1; ; intento++) {
+      try { datos = await pedirJSON(`${url}?intento=${intento}`); break; } catch (e) {
+        if (intento >= 4) throw e;
+        console.warn(`  reintento ${intento}: ${e.message}`);
+        await new Promise((r) => setTimeout(r, 5000 * intento));
+      }
+    }
     console.log(`✔ ${nombre}: se mantiene la copia publicada anterior`);
   }
   await writeFile(new URL(nombre, CARPETA), JSON.stringify(datos));

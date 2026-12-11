@@ -11,9 +11,16 @@ export function sumarDias(fecha, dias) {
   return new Date(Date.UTC(a, m - 1, d + dias)).toISOString().slice(0, 10);
 }
 
-/** Todas las gasolineras de España con sus precios (Ministerio, unos 12 MB). */
-export const URL_GASOLINERAS =
-  'https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/';
+/**
+ * Todas las gasolineras de España con sus precios (Ministerio, unos 12 MB).
+ * El Ministerio ha cambiado de dirección alguna vez: se prueba la nueva y,
+ * si falla, la antigua (en diciembre de 2026 la antigua dejó de funcionar).
+ */
+export const URLS_GASOLINERAS = [
+  'https://energia.serviciosmin.gob.es/ServiciosRestCarburantes/PreciosCarburantes/EstacionesTerrestres/',
+  'https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/',
+];
+export const URL_GASOLINERAS = URLS_GASOLINERAS[0];
 
 /**
  * Dirección de la API de Red Eléctrica para los precios PVPC de hoy y mañana.

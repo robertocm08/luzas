@@ -9,13 +9,28 @@
 // municipio). La ubicación GPS NUNCA se guarda.
 // =====================================================================
 import { compactarMinisterio, expandirEstaciones, listaMunicipios } from './calculos-gasolina.js';
-import { URL_GASOLINERAS } from './fuentes.js';
+import { URLS_GASOLINERAS } from './fuentes.js';
 
 let promesa = null; // así Inicio y Gasolina comparten una sola descarga
 
 export function cargarGasolineras({ forzar = false } = {}) {
   if (!promesa || forzar) promesa = descargar().catch((e) => { promesa = null; throw e; });
   return promesa;
+}
+
+// Plan B: pedir los datos directamente al Ministerio, probando cada dirección.
+async function pedirAlMinisterio() {
+  let ultimo;
+  for (const url of URLS_GASOLINERAS) {
+    try {
+      const r = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!r.ok) throw new Error(`Ministerio ${r.status}`);
+      return { ...compactarMinisterio(await r.json()), actualizado: new Date().toISOString() };
+    } catch (e) {
+      ultimo = e;
+    }
+  }
+  throw ultimo;
 }
 
 async function descargar() {
@@ -27,9 +42,7 @@ async function descargar() {
     compacto = await r.json();
   } catch {
     origen = 'ministerio';
-    const r = await fetch(URL_GASOLINERAS, { headers: { Accept: 'application/json' } });
-    if (!r.ok) throw new Error(`Ministerio ${r.status}`);
-    compacto = { ...compactarMinisterio(await r.json()), actualizado: new Date().toISOString() };
+    compacto = await pedirAlMinisterio();
   }
   const estaciones = expandirEstaciones(compacto);
   return {

@@ -21,7 +21,7 @@ modo oscuro y textos grandes. **Tu ubicación nunca sale de tu móvil.**
 | Dato | Fuente oficial | Cómo llega a la app |
 |---|---|---|
 | Precio de la luz PVPC 2.0TD (€/kWh, sin impuestos) | [Red Eléctrica de España — apidatos.ree.es](https://www.ree.es/es/datos/apidatos) | Una GitHub Action lo descarga cada hora y lo publica como `data/luz.json`. Si falta o está viejo, la app pregunta directamente a REE. |
-| Precios de carburantes | [Ministerio — sedeaplicaciones.minetur.gob.es](https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/) | La GitHub Action descarga cada hora los 12 MB del Ministerio y los reduce a `data/gasolineras.json` (≈1,5 MB, ≈400 KB comprimido): solo gasolineras abiertas al público y solo los datos que usa la app. Si falta, la app los pide directamente al Ministerio. |
+| Precios de carburantes | [Ministerio — energia.serviciosmin.gob.es](https://energia.serviciosmin.gob.es/ServiciosRestCarburantes/PreciosCarburantes/) (y la dirección antigua, sedeaplicaciones.minetur.gob.es, como reserva) | La GitHub Action descarga cada hora los 12 MB del Ministerio y los reduce a `data/gasolineras.json` (≈1,5 MB, ≈400 KB comprimido): solo gasolineras abiertas al público y solo los datos que usa la app. Si falta, la app los pide directamente al Ministerio. |
 | Mapa | [OpenStreetMap](https://www.openstreetmap.org/copyright) con [Leaflet](https://leafletjs.com) | Se carga solo al abrir la pestaña Gasolina. |
 
 **Cómo se calcula el ahorro:** se toman las gasolineras con ese combustible a menos de 10 km (si hay menos
