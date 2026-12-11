@@ -19,7 +19,14 @@ const SITE_URL = process.env.SITE_URL ?? '';
 const CABECERAS = { 'User-Agent': 'Mozilla/5.0 (compatible; luzas-datos/1.0)', Accept: 'application/json' };
 
 async function pedirJSON(url, segundos = 60) {
-  const r = await fetch(url, { headers: CABECERAS, signal: AbortSignal.timeout(segundos * 1000) });
+  let r;
+  try {
+    r = await fetch(url, { headers: CABECERAS, signal: AbortSignal.timeout(segundos * 1000) });
+  } catch (e) {
+    // "fetch failed" no dice nada: mostramos la causa real (certificado, DNS, tiempo…).
+    const causa = e.cause ? ` (${e.cause.code ?? ''} ${e.cause.message ?? ''})`.replace('( ', '(') : '';
+    throw new Error(`${url}: ${e.message}${causa}`);
+  }
   if (!r.ok) throw new Error(`${url} respondió ${r.status}`);
   return r.json();
 }
